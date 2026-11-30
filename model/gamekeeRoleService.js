@@ -3,7 +3,6 @@ const HOME_URL = 'https://www.gamekee.com/zsca2/'
 const PICKUP_URL = 'https://www.gamekee.com/zsca2/jstj/122229?tab=pickUp'
 const BDROSTER_ROLE_URL = 'https://www.gamekee.com/v1/bdRoster/query-role-list'
 const STATE_PATH_RE = /ssr-vuex-store-state\.js\?cacheKey=[^"']+/
-const ROLE_PAGE_COMPONENT = 'pageTjRole'
 const REVIEW_PAGE_COMPONENT = 'PageDetailZSTJ'
 const CACHE_TTL_MS = 30 * 60 * 1000
 const UP_CACHE_TTL_MS = 10 * 60 * 1000
@@ -60,23 +59,16 @@ function ensureAbsoluteUrl(url = '') {
   return `https://www.gamekee.com/${url}`
 }
 
-function extractSkillSummary(skin) {
-  const strengthen = skin?.skills?.strengthen
-  if (!Array.isArray(strengthen) || strengthen.length === 0) return ''
-
-  const level0 = strengthen.find((item) => item?.name === '+0') || strengthen[0]
-  if (!level0?.desc) return ''
-
-  return String(level0.desc).replace(/\s+/g, ' ').trim()
-}
-
 function mapRoleList(roleList = []) {
   return roleList.map((role) => {
     const roleName = String(role?.name || '').trim()
     const contentId = role?.content_id
     const roleUrl = contentId ? `https://www.gamekee.com/zsca2/${contentId}.html` : ROLE_ATLAS_URL
     const skins = Array.isArray(role?.skin)
-      ? role.skin.map((skin) => ({
+      ? role.skin.map((skin) => {
+        const levels = skin?.skills?.strengthen
+        const base = Array.isArray(levels) ? levels.find((item) => item?.name === '+0') || levels[0] : null
+        return {
           id: skin?.id,
           name: String(skin?.name || '').trim(),
           roleName: String(skin?.role_name || roleName).trim(),
@@ -84,11 +76,12 @@ function mapRoleList(roleList = []) {
           star: String(skin?.star || role?.star || '').trim(),
           attr: String(skin?.attr || role?.attr || '').trim(),
           birthday: String(skin?.birthday || role?.birthday || '').trim(),
-          skillSummary: extractSkillSummary(skin),
-          sp: String((skin?.skills?.strengthen?.find((item) => item?.name === '+0') || skin?.skills?.strengthen?.[0])?.sp || '').trim(),
-          cd: String((skin?.skills?.strengthen?.find((item) => item?.name === '+0') || skin?.skills?.strengthen?.[0])?.cd || '').trim(),
+          skillSummary: String(base?.desc || '').replace(/\s+/g, ' ').trim(),
+          sp: String(base?.sp ?? '').trim(),
+          cd: String(base?.cd ?? '').trim(),
           icon: ensureAbsoluteUrl(String(skin?.icon || '').trim())
-        }))
+        }
+      })
       : []
 
     return {
@@ -146,32 +139,21 @@ function formatEndAt(ts) {
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`
 }
 
-async function fetchRemoteRoles() {
-  const atlasHtml = await fetchText(ROLE_ATLAS_URL)
-  const statePathMatch = atlasHtml.match(STATE_PATH_RE)
-
-  if (!statePathMatch) {
-    throw new Error('failed to locate gamekee SSR state URL')
+async function fetchRosterRoles() {
+  const response = await fetchJson(BDROSTER_ROLE_URL, {
+    'game-alias': 'zsca2',
+    Lang: 'zh-cn',
+    'device-num': '1'
+  })
+  const groups = response?.data?.role
+  if (response?.code !== 0 || !Array.isArray(groups) || !groups.every(group => Array.isArray(group?.children))) {
+    throw new Error('Invalid GameKee role list')
   }
-
-  const stateUrl = ensureAbsoluteUrl(statePathMatch[0])
-  const stateText = await fetchText(stateUrl)
-  const stateJson = JSON.parse(stateText.replace(/^window\.__INITIAL_STATE__\s*=\s*/, ''))
-  const roleComponent = (stateJson?.ssrComponentData || []).find(
-    (item) => item?.componentName === ROLE_PAGE_COMPONENT
-  )
-
-  if (!roleComponent?.componentData) {
-    throw new Error('failed to locate role component data')
+  const roles = groups.flatMap(group => group.children)
+  if (!roles.length || roles.some(role => !role?.name)) {
+    throw new Error('GameKee returned an empty or incomplete role list')
   }
-
-  const roleData = JSON.parse(roleComponent.componentData)
-  const roleList = Array.isArray(roleData?.roleList) ? roleData.roleList : []
-
-  return {
-    roles: mapRoleList(roleList),
-    updatedAt: Date.now()
-  }
+  return roles
 }
 
 function getLocalizedText(value, locale = 'zh-cn') {
@@ -563,10 +545,10 @@ export async function getRoleIndex(forceRefresh = false) {
     return roleCache
   }
 
-  const fresh = await fetchRemoteRoles()
+  const roles = await fetchRosterRoles()
   roleCache = {
-    roles: fresh.roles,
-    updatedAt: fresh.updatedAt,
+    roles: mapRoleList(roles),
+    updatedAt: Date.now(),
     expiresAt: now + CACHE_TTL_MS
   }
 
@@ -585,24 +567,16 @@ async function fetchRosterEndTimeMap(forceRefresh = false) {
     return rosterEndTimeCache.byContentId
   }
 
-  const data = await fetchJson(BDROSTER_ROLE_URL, {
-    'game-alias': 'zsca2',
-    Lang: 'zh-cn',
-    'device-num': '1'
-  })
-  const groups = Array.isArray(data?.data?.role) ? data.data.role : []
+  const roles = await fetchRosterRoles()
   const map = new Map()
 
-  for (const group of groups) {
-    const children = Array.isArray(group?.children) ? group.children : []
-    for (const child of children) {
-      const contentId = maybeContentId(child?.content_id)
-      if (!contentId) continue
-      const endText = formatEndAt(child?.end_at)
-      if (!endText || isExpiredEndTime(endText)) continue
-      const existing = map.get(contentId) || ''
-      map.set(contentId, pickBetterEndTime(existing, endText))
-    }
+  for (const role of roles) {
+    const contentId = maybeContentId(role.content_id)
+    if (!contentId) continue
+    const endText = formatEndAt(role.end_at)
+    if (!endText || isExpiredEndTime(endText)) continue
+    const existing = map.get(contentId) || ''
+    map.set(contentId, pickBetterEndTime(existing, endText))
   }
 
   rosterEndTimeCache = {

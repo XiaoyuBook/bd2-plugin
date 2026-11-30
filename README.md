@@ -22,7 +22,7 @@
 - `#bd2图鉴更新` / `#bd2 图鉴更新`：刷新本地图鉴头像缓存（仅 Bot 主人可执行）。
 
 实现说明：
-- 数据源为 GameKee 角色图鉴页（`/zsca2/jstj/122229?tab=jstj`）和角色评测页（`/zsca2/tj/{contentId}.html?tab=fzpc`）的 SSR 数据。
+- 角色和皮肤来自 GameKee 角色列表接口（`/v1/bdRoster/query-role-list`）。测评读取角色评测页（`/zsca2/tj/{contentId}.html?tab=fzpc`）的 SSR 数据。
 - 插件按角色名检索，不以皮肤名作为主检索入口。
 - 命中单个角色时会一次性列出该角色所有皮肤（含基础技能摘要）。
 - 测评默认返回图片卡片（角色图 + 右上角皮肤强度 + 场景评级 + 三段分析），渲染失败时自动回退文字。
