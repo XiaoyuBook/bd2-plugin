@@ -9,11 +9,13 @@ import { buildHelpCard, helpText } from '../model/helpCardRender.js'
 test('the help pack includes its character art offline and matches the text commands', async (t) => {
   t.mock.method(globalThis, 'fetch', () => assert.fail('help should work offline'))
   const html = await buildHelpCard()
-  const portraits = [...html.matchAll(/<img[^>]+src="data:image\/webp;base64,([^"]+)"/g)]
-  assert.equal(portraits.length, 2)
-  for (const [, data] of portraits) {
+  const illustrations = [...html.matchAll(/<img[^>]+src="data:image\/webp;base64,([^"]+)"/g)]
+  assert.equal(illustrations.length, 4)
+  for (const [, data] of illustrations) {
     assert.equal(Buffer.from(data, 'base64').toString('ascii', 8, 12), 'WEBP')
   }
+  const font = html.match(/data:font\/woff2;base64,([^)]*)\)/)
+  assert.equal(Buffer.from(font[1], 'base64').toString('ascii', 0, 4), 'wOF2')
   const commands = [...html.matchAll(/<code>([^<]+)<\/code>/g)]
   assert.equal(commands.length, 6)
   for (const [, cmd] of commands) assert.ok(helpText.includes(cmd))

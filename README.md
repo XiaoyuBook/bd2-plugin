@@ -31,4 +31,4 @@
 - 测评数据从结构化字段提取（`level / must_take / must_take_value / adviceValue / strenthValue / environmentValue`）。
 - 执行 `#bd2更新` 后建议重启云崽以加载最新代码。
 
-帮助图采用卡带封面。封面中的「皎洁死神」悠丝缇亚和「草药猎人」拉德尔使用《棕色尘埃 2》游戏美术，权利归原权利人所有。立绘来源为 [GameKee 悠丝缇亚图鉴](https://www.gamekee.com/zsca2/tj/593571.html) 和 [GameKee 拉德尔图鉴](https://www.gamekee.com/zsca2/tj/593531.html)。
+帮助图《冒险手册》的封面及道具插画为 AI 辅助创作的同人美术。角色造型参考 [GameKee 悠丝缇亚图鉴](https://www.gamekee.com/zsca2/tj/593571.html) 和 [拉德尔图鉴](https://www.gamekee.com/zsca2/tj/593531.html)，游戏角色权利归原权利人所有。封面题字使用 Ma Shan Zheng 字体的四字子集，见[字体许可](resources/help/MaShanZheng-OFL.txt)。

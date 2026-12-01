@@ -3,16 +3,16 @@ import { cardPage, escapeHtml, renderCard } from './cardRender.js'
 
 const groups = [
   { title: '角色与服装', icon: 'sword', commands: [
-    ['#bd2 搜索 悠丝缇亚', '看角色立绘和服装序号。「搜索」也可写成「角色」。'],
-    ['#bd2 测评 悠丝缇亚 4', '看第 4 套服装的评级和抽取建议。默认第 1 套。']
+    ['#bd2 搜索 悠丝缇亚', '查立绘和服装序号。「搜索」也可写作「角色」。'],
+    ['#bd2 测评 悠丝缇亚 4', '按服装序号查强度和抽取建议，默认第 1 套。']
   ] },
   { title: '当前 UP', icon: 'ticket', commands: [
-    ['#bd2 当前up测评', '查看当前 UP 服装和招募截止日期。'],
-    ['#bd2 up测评 1', '看列表第 1 项，也可发「#bd2 当前up测评 1」。']
+    ['#bd2 当前up测评', '列出当期服装与招募截止日期。'],
+    ['#bd2 up测评 1', '查列表第 1 项，也可用「当前up测评 1」。']
   ] },
   { title: '主人专用', icon: 'key', commands: [
-    ['#bd2图鉴更新', '刷新头像缓存，也可写作「#bd2 图鉴更新」。'],
-    ['#bd2更新', '拉取插件当前分支的最新代码。']
+    ['#bd2图鉴更新', '刷新图鉴头像缓存。'],
+    ['#bd2更新', '拉取当前分支的新代码。']
   ] }
 ]
 
@@ -25,30 +25,27 @@ export const helpText = ['【BD2 Wiki 插件帮助】', '#bd2 帮助', intro, ..
 
 export async function buildHelpCard() {
   const files = new URL('../resources/help/', import.meta.url)
-  const [styles, justia, lathel] = await Promise.all([
+  const [styles, titleFont, cover, sections] = await Promise.all([
     readFile(new URL('manual.css', files), 'utf8'),
-    readFile(new URL('justia.webp', files), 'base64'),
-    readFile(new URL('lathel.webp', files), 'base64')
+    readFile(new URL('cover-title.woff2', files), 'base64'),
+    readFile(new URL('dusk.webp', files), 'base64'),
+    Promise.all(groups.map(async group => {
+      const illustration = await readFile(new URL(group.icon + '.webp', files), 'base64')
+      return `<section class="folio-section section-${group.icon}">
+        <img class="item-art" alt="" src="data:image/webp;base64,${illustration}">
+        <h2>${escapeHtml(group.title)}</h2><dl>${group.commands.map(([example, description]) =>
+          `<div><dt><code>${escapeHtml(example)}</code></dt><dd>${escapeHtml(description)}</dd></div>`
+        ).join('')}</dl>
+      </section>`
+    }))
   ])
-  const sections = groups.map(group => `<section class="help-section">
-    <h2><i aria-hidden="true" class="sigil ${group.icon}"></i>${escapeHtml(group.title)}</h2>
-    <dl>${group.commands.map(([example, description]) =>
-      `<dt><code>${escapeHtml(example)}</code></dt><dd>${escapeHtml(description)}</dd>`
-    ).join('')}</dl></section>`).join('')
-  return cardPage('#bd2 帮助', `<header class="cartridge">
-    <div class="grip" aria-hidden="true"></div>
-    <div class="pack-label">
-      <div class="skyline" aria-hidden="true"></div>
-      <img class="pack-art lathel" src="data:image/webp;base64,${lathel}" alt="拉德尔 · 草药猎人">
-      <img class="pack-art justia" src="data:image/webp;base64,${justia}" alt="悠丝缇亚 · 皎洁死神">
-      <div class="pack-type">
-        <div class="pack-logo" lang="en" aria-label="Brown Dust II"><span>Brown<br>Dust</span><b>II</b></div>
-        <h1>冒险指令卡带</h1>
-      </div>
-      <div class="cast">拉德尔 <i>×</i> 悠丝缇亚</div>
-    </div>
-    <div class="socket" aria-hidden="true"><i></i></div>
-  </header><div class="manual">${sections}</div>`, { layout: 'help', footerLabel: tip, extraStyles: styles })
+  const fontFace = `@font-face { font-family: HelpBrush; src: url(data:font/woff2;base64,${titleFont}) format('woff2'); }`
+  return cardPage('#bd2 帮助', `<header class="frontispiece">
+    <img class="cover-art" alt="暮色石桥上的悠丝缇亚与拉德尔" src="data:image/webp;base64,${cover}">
+    <div class="cover-type"><span lang="en">Brown Dust II</span><h1>冒险手册</h1></div>
+  </header><div class="folio">${sections.join('')}</div>`, {
+    layout: 'help', footerLabel: tip, extraStyles: fontFace + styles
+  })
 }
 
 // The manual is identical for every chat. Share the first render and retry after a fallback.
