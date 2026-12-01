@@ -13,21 +13,10 @@ import { updateAtlasImageCache } from '../model/atlasImageCache.js'
 import { renderRoleCard } from '../model/roleCardRender.js'
 import { renderReviewCard } from '../model/reviewCardRender.js'
 import { renderUpListCard } from '../model/upListRender.js'
+import { helpText, renderHelpCard } from '../model/helpCardRender.js'
 
 const execAsync = promisify(exec)
 const PLUGIN_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-
-const HELP_TEXT = [
-  '【BD2 Wiki 插件帮助】',
-  '#bd2 搜索 <角色名> / bd2 搜索 <角色名>  按角色名查询并列出该角色全部皮肤',
-  '#bd2 角色 <角色名> / bd2 角色 <角色名>  与搜索等价',
-  '#bd2 测评 <角色名> [皮肤序号] / bd2 测评 <角色名> [皮肤序号]',
-  '#bd2 当前up测评  列出当前UP测评列表（带序号）',
-  '#bd2 up测评 <序号> / #bd2 当前up测评 <序号>  按序号查看测评',
-  '#bd2更新  拉取当前分支最新代码（仅主人）',
-  '#bd2图鉴更新 / #bd2 图鉴更新  更新本地皮肤头像缓存（仅主人）',
-  '#bd2 帮助 / bd2 帮助'
-].join('\n')
 
 function trimSkillText(text = '', maxLength = 80) {
   if (!text) return ''
@@ -190,9 +179,8 @@ export class Bd2Wiki extends plugin {
     })
   }
 
-  async help() {
-    await this.reply(HELP_TEXT)
-    return true
+  async help(e = this.e) {
+    return replyCard(e, await renderHelpCard(), helpText)
   }
 
   async updatePlugin(e) {
@@ -257,7 +245,7 @@ export class Bd2Wiki extends plugin {
     const msg = String(e.msg || '').trim()
 
     if (/^#?bd2\s*帮助$/.test(msg)) {
-      return this.help()
+      return this.help(e)
     }
 
     if (/^#bd2更新$/.test(msg)) {
@@ -349,8 +337,7 @@ export class Bd2Wiki extends plugin {
 
     const match = msg.match(/^#?bd2\s*(搜索|角色)\s*(.+)$/)
     if (!match) {
-      await this.reply(HELP_TEXT)
-      return true
+      return this.help(e)
     }
 
     const keyword = match[2]?.trim() || ''
