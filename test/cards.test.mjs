@@ -4,6 +4,20 @@ import { fetchCurrentUpReviews, getRoleIndex, getRoleReviewByContentId } from '.
 import { buildRoleCard } from '../model/roleCardRender.js'
 import { buildReviewCard } from '../model/reviewCardRender.js'
 import { buildUpListCard } from '../model/upListRender.js'
+import { buildHelpCard, helpText } from '../model/helpCardRender.js'
+
+test('the help pack includes its character art offline and matches the text commands', async (t) => {
+  t.mock.method(globalThis, 'fetch', () => assert.fail('help should work offline'))
+  const html = await buildHelpCard()
+  const portraits = [...html.matchAll(/<img[^>]+src="data:image\/webp;base64,([^"]+)"/g)]
+  assert.equal(portraits.length, 2)
+  for (const [, data] of portraits) {
+    assert.equal(Buffer.from(data, 'base64').toString('ascii', 8, 12), 'WEBP')
+  }
+  const commands = [...html.matchAll(/<code>([^<]+)<\/code>/g)]
+  assert.equal(commands.length, 6)
+  for (const [, cmd] of commands) assert.ok(helpText.includes(cmd))
+})
 
 test('cards keep display order while reviews follow the costume code', async (t) => {
   const future = Math.floor(Date.now() / 1000) + 86400

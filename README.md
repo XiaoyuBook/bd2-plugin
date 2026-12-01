@@ -30,3 +30,5 @@
 - 立绘和头像优先使用本地缓存，缺少立绘时使用头像。可通过图鉴更新命令预先缓存头像。
 - 测评数据从结构化字段提取（`level / must_take / must_take_value / adviceValue / strenthValue / environmentValue`）。
 - 执行 `#bd2更新` 后建议重启云崽以加载最新代码。
+
+帮助图采用卡带封面。封面中的「皎洁死神」悠丝缇亚和「草药猎人」拉德尔使用《棕色尘埃 2》游戏美术，权利归原权利人所有。立绘来源为 [GameKee 悠丝缇亚图鉴](https://www.gamekee.com/zsca2/tj/593571.html) 和 [GameKee 拉德尔图鉴](https://www.gamekee.com/zsca2/tj/593531.html)。
