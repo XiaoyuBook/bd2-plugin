@@ -10,6 +10,7 @@ import {
   searchRolesByName
 } from '../model/gamekeeRoleService.js'
 import { updateAtlasImageCache } from '../model/atlasImageCache.js'
+import { renderRoleCard } from '../model/roleCardRender.js'
 import { renderReviewCard } from '../model/reviewCardRender.js'
 import { renderUpListCard } from '../model/upListRender.js'
 
@@ -150,14 +151,27 @@ function formatCurrentUpList(items) {
   return lines.join('\n')
 }
 
-async function replyImage(e, buffer) {
-  const base64 = Buffer.from(buffer).toString('base64')
-  if (typeof segment !== 'undefined' && segment?.image) {
-    await e.reply(segment.image(`base64://${base64}`))
-    return true
+async function replyCard(e, buffer, fallback) {
+  if (buffer) {
+    const file = `base64://${Buffer.from(buffer).toString('base64')}`
+    const image = globalThis.segment?.image ? globalThis.segment.image(file) : { type: 'image', file }
+    try {
+      if (await e.reply(image) !== false) return true
+    } catch (error) {
+      logger.warn('[bd2-plugin] 图片发送失败', error.message)
+    }
   }
-  await e.reply(`base64://${base64}`)
+  await e.reply(fallback)
   return true
+}
+
+async function replyReview(e, role, skin, style, pageUrl) {
+  const skinName = skin?.name || `皮肤${style.index}`
+  const buffer = await renderReviewCard({
+    ...style, roleName: role.name, skinName, attr: role.attr,
+    illustration: skin?.illustration, roleIcon: skin?.icon || role.icon
+  })
+  return replyCard(e, buffer, formatReviewDetail(role, style, skinName, pageUrl))
 }
 
 export class Bd2Wiki extends plugin {
@@ -261,27 +275,8 @@ export class Bd2Wiki extends plugin {
 
       try {
         const upItems = await fetchCurrentUpReviews(false)
-        if (!pickedIndex) {
-          const upItemsWithAvatar = await Promise.all(
-            upItems.map(async (item) => {
-              try {
-                const role = await getRoleByContentId(item.contentId)
-                const skinIndex = Number(item.styleIndex || 1) - 1
-                const avatar = role?.skins?.[skinIndex]?.icon || role?.skins?.[0]?.icon || role?.icon || ''
-                return { ...item, avatar }
-              } catch {
-                return { ...item, avatar: '' }
-              }
-            })
-          )
-
-          const listImageBuffer = await renderUpListCard(upItemsWithAvatar)
-          if (listImageBuffer) {
-            await replyImage(e, listImageBuffer)
-            return true
-          }
-          await this.reply(formatCurrentUpList(upItems))
-          return true
+        if (!upPickMatch && !upListMatch?.[1]) {
+          return await replyCard(e, await renderUpListCard(upItems), formatCurrentUpList(upItems))
         }
 
         if (!Number.isInteger(pickedIndex) || pickedIndex < 1 || pickedIndex > upItems.length) {
@@ -291,42 +286,15 @@ export class Bd2Wiki extends plugin {
 
         const picked = upItems[pickedIndex - 1]
         const review = await getRoleReviewByContentId(picked.contentId)
-        const style = review?.styles?.find((item) => item.index === picked.styleIndex) || review?.styles?.[0]
+        const style = review?.styles?.find((item) => item.index === picked.styleIndex)
         if (!style) {
           await this.reply('未找到该UP测评数据。')
           return true
         }
 
         const role = await getRoleByContentId(picked.contentId)
-        const roleName = role?.name || picked.title
-        const skinName = role?.skins?.[style.index - 1]?.name || `皮肤${style.index}`
-        const renderData = {
-          roleName,
-          skinName,
-          roleIcon: role?.skins?.[style.index - 1]?.icon || role?.skins?.[0]?.icon || role?.icon || '',
-          level: style.level || '未知',
-          mustTake: style.mustTake || '抽取建议待补充',
-          mustTakeRaw: style.mustTakeRaw || '',
-          mustTakeValue: style.mustTakeValue || '-',
-          mustTakeValueRaw: style.mustTakeValueRaw || '',
-          scene: style.scene || {},
-          advice: style.advice || '暂无',
-          adviceRaw: style.adviceRaw || '',
-          strength: style.strength || '暂无',
-          strengthRaw: style.strengthRaw || '',
-          environment: style.environment || '暂无',
-          environmentRaw: style.environmentRaw || '',
-          banner: style.banner || ''
-        }
-
-        const imageBuffer = await renderReviewCard(renderData)
-        if (imageBuffer) {
-          await replyImage(e, imageBuffer)
-          return true
-        }
-
-        await this.reply(formatReviewDetail({ name: roleName }, style, skinName, picked.href || review.pageUrl))
-        return true
+        const skin = role?.skins.find(s => s.reviewIndex === style.index)
+        return await replyReview(e, role || { name: picked.title }, skin, style, picked.href || review.pageUrl)
       } catch (error) {
         logger.error('[bd2-plugin] up review query failed', error)
         await this.reply('当前UP测评查询失败：数据源暂时不可用，请稍后重试。')
@@ -358,42 +326,20 @@ export class Bd2Wiki extends plugin {
         }
 
         const role = roles[0]
+        const skin = role.skins[styleIndex - 1]
+        if (!skin) {
+          await this.reply('没有这个服装序号，请先查询角色图鉴。')
+          return true
+        }
         const review = await getRoleReviewByContentId(role.contentId)
-        const style = review?.styles?.find((item) => item.index === styleIndex) || review?.styles?.[0]
-
+        const style = review?.styles.find(item => item.index === skin.reviewIndex)
         if (!style) {
-          await this.reply('未找到该角色测评数据。')
+          await this.reply('这套服装暂无测评数据。')
           return true
         }
-
-        const skinName = role.skins?.[style.index - 1]?.name || ''
-        const renderData = {
-          roleName: role.name,
-          skinName: skinName || `皮肤${style.index}`,
-          roleIcon: role.icon || role.skins?.[style.index - 1]?.icon || role.skins?.[0]?.icon || '',
-          level: style.level || '未知',
-          mustTake: style.mustTake || '抽取建议待补充',
-          mustTakeRaw: style.mustTakeRaw || '',
-          mustTakeValue: style.mustTakeValue || '-',
-          mustTakeValueRaw: style.mustTakeValueRaw || '',
-          scene: style.scene || {},
-          advice: style.advice || '暂无',
-          adviceRaw: style.adviceRaw || '',
-          strength: style.strength || '暂无',
-          strengthRaw: style.strengthRaw || '',
-          environment: style.environment || '暂无',
-          environmentRaw: style.environmentRaw || '',
-          banner: style.banner || ''
-        }
-
-        const imageBuffer = await renderReviewCard(renderData)
-        if (imageBuffer) {
-          await replyImage(e, imageBuffer)
-          return true
-        }
-
-        await this.reply(formatReviewDetail(role, style, skinName, review.pageUrl))
-        return true
+        const link = new URL(review.pageUrl)
+        link.searchParams.set('style', `style${style.index}`)
+        return await replyReview(e, role, skin, style, link.href)
       } catch (error) {
         logger.error('[bd2-plugin] review query failed', error)
         await this.reply('测评查询失败：数据源暂时不可用，请稍后重试。')
@@ -426,8 +372,7 @@ export class Bd2Wiki extends plugin {
         return true
       }
 
-      await this.reply(formatRoleDetail(roles[0]))
-      return true
+      return await replyCard(e, await renderRoleCard(roles[0]), formatRoleDetail(roles[0]))
     } catch (error) {
       logger.error('[bd2-plugin] role query failed', error)
       await this.reply('查询失败：数据源暂时不可用，请稍后重试。')

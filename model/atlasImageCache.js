@@ -9,7 +9,8 @@ const CACHE_DIR = path.join(ROOT_DIR, 'data', 'atlas-icons')
 const INDEX_FILE = path.join(CACHE_DIR, 'index.json')
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
-let cacheIndex = null
+let indexPromise
+let pendingSave = Promise.resolve()
 
 function ensureAbsoluteUrl(url = '') {
   if (!url) return ''
@@ -40,23 +41,18 @@ async function ensureCacheDir() {
 }
 
 async function loadCacheIndex() {
-  if (cacheIndex) return cacheIndex
-
-  try {
-    const text = await fs.readFile(INDEX_FILE, 'utf8')
-    const parsed = JSON.parse(text)
-    cacheIndex = parsed && typeof parsed === 'object' ? parsed : {}
-  } catch {
-    cacheIndex = {}
-  }
-
-  return cacheIndex
+  indexPromise ??= fs.readFile(INDEX_FILE, 'utf8').then(text => JSON.parse(text) || {}).catch(() => ({}))
+  return indexPromise
 }
 
-async function saveCacheIndex() {
-  if (!cacheIndex) return
-  await ensureCacheDir()
-  await fs.writeFile(INDEX_FILE, JSON.stringify(cacheIndex, null, 2), 'utf8')
+function saveCacheIndex(index) {
+  const save = pendingSave.then(async () => {
+    const temp = INDEX_FILE + '.' + process.pid + '.tmp'
+    await fs.writeFile(temp, JSON.stringify(index, null, 2), 'utf8')
+    await fs.rename(temp, INDEX_FILE)
+  })
+  pendingSave = save.catch(() => {})
+  return save
 }
 
 async function getCachedBufferByUrl(url) {
@@ -87,6 +83,7 @@ async function fetchImageBuffer(url) {
   if (!response.ok) {
     throw new Error(`image request failed: ${response.status} ${response.statusText}`)
   }
+  if (Number(response.headers.get('content-length')) > MAX_IMAGE_SIZE) throw new Error('image too large')
 
   const arrayBuffer = await response.arrayBuffer()
   if (!arrayBuffer || arrayBuffer.byteLength === 0) {
@@ -124,7 +121,7 @@ export async function cacheImageByUrl(url, force = false) {
   const buffer = await fetchImageBuffer(normalizedUrl)
   await fs.writeFile(targetFile, buffer)
   index[normalizedUrl] = filename
-  await saveCacheIndex()
+  await saveCacheIndex(index)
 
   return { status: 'ok', filename }
 }
