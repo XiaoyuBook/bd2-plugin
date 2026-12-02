@@ -6,19 +6,16 @@ import { buildReviewCard } from '../model/reviewCardRender.js'
 import { buildUpListCard } from '../model/upListRender.js'
 import { buildHelpCard, helpText } from '../model/helpCardRender.js'
 
-test('the help pack includes its character art offline and matches the text commands', async (t) => {
+test('help renders its chapter art offline and mirrors the text command groups', async (t) => {
   t.mock.method(globalThis, 'fetch', () => assert.fail('help should work offline'))
   const html = await buildHelpCard()
   const illustrations = [...html.matchAll(/<img[^>]+src="data:image\/webp;base64,([^"]+)"/g)]
-  assert.equal(illustrations.length, 4)
-  for (const [, data] of illustrations) {
-    assert.equal(Buffer.from(data, 'base64').toString('ascii', 8, 12), 'WEBP')
-  }
-  const font = html.match(/data:font\/woff2;base64,([^)]*)\)/)
-  assert.equal(Buffer.from(font[1], 'base64').toString('ascii', 0, 4), 'wOF2')
-  const commands = [...html.matchAll(/<code>([^<]+)<\/code>/g)]
+  assert.equal(illustrations.length, 1)
+  assert.equal(Buffer.from(illustrations[0][1], 'base64').toString('ascii', 8, 12), 'WEBP')
+  const commands = [...html.matchAll(/<dt><code>([^<]+)<\/code><\/dt>/g)].map(match => match[1])
   assert.equal(commands.length, 6)
-  for (const [, cmd] of commands) assert.ok(helpText.includes(cmd))
+  assert.deepEqual(commands, helpText.split('\n').filter(line => line.startsWith('#bd2') && line !== '#bd2 帮助'))
+  assert.match(html, /<h2>仅限 Bot 主人<\/h2><dl>[^]*?#bd2图鉴更新[^]*?#bd2更新[^]*?<\/dl>/)
 })
 
 test('cards keep display order while reviews follow the costume code', async (t) => {

@@ -32,14 +32,14 @@ export function hero({ title, eyebrow, meta = [], note = '', image, bust = false
   </header>`
 }
 
-export async function cardPage(kind, content, { attr, layout = '', hint = '', footerLabel = '资料来源 · GameKee', extraStyles = '' } = {}) {
+export async function cardPage(kind, content, { attr, layout = '', header, hint = '', footerLabel = '资料来源 · GameKee', extraStyles = '' } = {}) {
   stylesheet ??= await readFile(new URL('../resources/cards.css', import.meta.url), 'utf8')
   const theme = { 水: 'water', 火: 'fire', 光: 'light', 暗: 'dark', 黑暗: 'dark' }[attr] || ''
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
     <meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(kind)}</title>
     <style>${stylesheet}${extraStyles}</style></head><body><main class="${theme} ${layout}">
-    <div class="mast"><span class="brand"><i class="mark"></i>棕色尘埃 2</span><span class="kind">${escapeHtml(kind)}</span></div>
+    ${header ?? `<div class="mast"><span class="brand"><i class="mark"></i>棕色尘埃 2</span><span class="kind">${escapeHtml(kind)}</span></div>`}
     ${content}<footer class="footer"><span>${escapeHtml(footerLabel)}</span><span>${escapeHtml(hint)}</span></footer>
     </main></body></html>`
 }
